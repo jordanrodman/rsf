@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robótica Sin Fronteras 2026</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#inicio"><img src="assets/logo-escuela.jpg" alt="Escuela de Robótica del Chocó"></a>
+  <nav id="nav">
+    <a href="#inicio" data-tab="inicio">Inicio</a>
+    <a href="#registro" data-tab="registro">Registro Feria STEM</a>
+    <a href="#futbot" data-tab="futbot">Campeonato Futbot</a>
+    <a href="#participantes" data-tab="participantes" class="admin-only">Participantes</a>
+    <a href="#acceso" data-tab="acceso" class="remote-only">Organizadores</a>
+  </nav>
+</header>
+
+<main>
+<p id="banner" class="banner" hidden></p>
+<!-- INICIO -->
+<section id="inicio" class="tab">
+  <div class="hero">
+    <p class="eyebrow">Iniciativa</p>
+    <h1>Robótica <span class="c-y">Sin</span> <span class="c-g">Fronteras</span> 2026</h1>
+    <p class="lead">Feria STEM y Campeonato de Robótica Futbot. Inscribe a docentes, estudiantes e invitados, registra equipos y sortea los cruces.</p>
+    <div class="cards">
+      <a class="card" href="#registro"><h3>Feria STEM</h3><p>Registro de participantes: docentes, estudiantes e invitados.</p><span class="admin-only"><span class="stat" id="stat-part">0</span><small>registrados</small></span></a>
+      <a class="card" href="#futbot"><h3>Campeonato Futbot</h3><p>Registro de equipos y sorteo de cruces estilo Champions League.</p><span class="admin-only"><span class="stat" id="stat-teams">0</span><small>equipos</small></span></a>
+    </div>
+  </div>
+</section>
+
+<!-- REGISTRO PARTICIPANTES -->
+<section id="registro" class="tab">
+  <h2>Registro de participantes · Feria STEM</h2>
+  <form id="form-part" class="form" novalidate>
+    <div class="field full">
+      <label>Tipo de participante</label>
+      <div class="seg" id="role-seg">
+        <label><input type="radio" name="rol" value="Estudiante" checked><span>Estudiante</span></label>
+        <label><input type="radio" name="rol" value="Docente"><span>Docente</span></label>
+        <label><input type="radio" name="rol" value="Invitado"><span>Invitado</span></label>
+      </div>
+    </div>
+    <div class="field"><label for="nombres">Nombres y apellidos</label><input id="nombres" name="nombres" required></div>
+    <div class="field"><label for="edad">Edad</label><input id="edad" name="edad" type="number" min="3" max="99" required></div>
+    <div class="field"><label for="tipoDoc">Tipo de documento</label>
+      <select id="tipoDoc" name="tipoDoc" required></select></div>
+    <div class="field"><label for="numDoc">Número de documento</label><input id="numDoc" name="numDoc" inputmode="numeric" required></div>
+    <div class="field"><label for="ciudad">Ciudad / municipio</label><input id="ciudad" name="ciudad" required></div>
+    <div id="dyn" class="dyn"></div>
+    <label class="check full"><input type="checkbox" name="autoriza" required><span>Autorizo el tratamiento de estos datos personales según la <a href="privacidad.html" target="_blank">política de datos</a>. Si el participante es menor de edad, declaro ser su acudiente o contar con su autorización.</span></label>
+    <div class="field full actions">
+      <button class="btn" type="submit">Registrar participante</button>
+      <span id="msg-part" class="msg" role="status"></span>
+    </div>
+  </form>
+</section>
+
+<!-- FUTBOT -->
+<section id="futbot" class="tab">
+  <h2>Campeonato de Robótica Futbot · Robótica Sin Fronteras 2026</h2>
+  <div class="split admin-only">
+    <form id="form-team" class="form" novalidate>
+      <h3 class="full">Registrar equipo</h3>
+      <div class="field full"><label for="tNombre">Nombre del equipo</label><input id="tNombre" required></div>
+      <div class="field"><label for="tRobot">Nombre del robot</label><input id="tRobot"></div>
+      <div class="field"><label for="tInst">Institución</label><input id="tInst" required></div>
+      <div class="field"><label for="tCiudad">Ciudad</label><input id="tCiudad" required></div>
+      <div class="field"><label for="tDocente">Docente asesor</label><input id="tDocente" required></div>
+      <div class="field full"><label for="tInt">Integrantes (uno por línea)</label><textarea id="tInt" rows="3"></textarea></div>
+      <div class="field full actions"><button class="btn" type="submit">Agregar equipo</button><span id="msg-team" class="msg" role="status"></span></div>
+    </form>
+    <div class="panel">
+      <h3>Equipos inscritos <small id="team-count"></small></h3>
+      <ul id="team-list" class="team-list"></ul>
+      <div class="actions wrap">
+        <button class="btn orange" id="btn-draw">🎲 Realizar sorteo</button>
+        <button class="btn ghost" id="btn-reset">Reiniciar llaves</button>
+        <button class="btn ghost" id="btn-teams-csv">Exportar equipos</button>
+      </div>
+      <p class="hint">De 4 a 16 equipos. Si no completan el cuadro, se asignan pases directos (BYE).</p>
+    </div>
+  </div>
+
+  <p id="no-draw" class="empty-note" hidden>Aún no se ha realizado el sorteo.</p>
+  <div class="stage" id="stage">
+    <div class="stage-head"><h3>SORTEO <b>FUTBOT</b></h3><em>Cuadro final</em></div>
+    <div class="scroll"><div id="bracket" class="bracket"></div></div>
+    <p class="hint light admin-only">Haz clic en un equipo para marcarlo como ganador y avanzarlo a la siguiente ronda.</p>
+    <div class="actions center"><button class="btn ghost light" onclick="window.print()">Imprimir cuadro</button></div>
+  </div>
+</section>
+
+<!-- PARTICIPANTES -->
+<section id="participantes" class="tab">
+  <h2>Participantes registrados</h2>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Buscar por nombre, documento, institución…">
+    <select id="f-rol"><option value="">Todos</option><option>Estudiante</option><option>Docente</option><option>Invitado</option></select>
+    <button class="btn ghost" id="btn-csv">Exportar CSV</button>
+  </div>
+  <div class="table-wrap"><table id="tbl"><thead><tr>
+    <th>#</th><th>Tipo</th><th>Nombres</th><th>Edad</th><th>Documento</th><th>Ciudad</th><th>Institución / entidad</th><th>Detalle</th><th></th>
+  </tr></thead><tbody></tbody></table></div>
+</section>
+
+<!-- ACCESO ORGANIZADORES -->
+<section id="acceso" class="tab">
+  <h2>Acceso de organizadores</h2>
+  <form id="form-login" class="form narrow">
+    <div class="field full"><label for="email">Correo</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field full"><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div>
+    <div class="field full actions"><button class="btn" type="submit">Ingresar</button><span id="msg-login" class="msg" role="status"></span></div>
+  </form>
+  <div class="panel narrow session"><p>Sesión de organizador iniciada.</p><button class="btn ghost" id="btn-logout">Cerrar sesión</button></div>
+</section>
+</main>
+
+<footer>
+  <img src="assets/patrocinadores.jpg" alt="Evidencia Potencial en Educación · Escuela de Robótica del Chocó · Gobernación del Chocó, Secretaría de Educación">
+  <p><a href="privacidad.html" target="_blank">Política de tratamiento de datos</a></p>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
