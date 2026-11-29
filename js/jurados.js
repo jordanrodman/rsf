@@ -32,6 +32,17 @@ let code = '';
 try { code = sessionStorage.getItem(KEY) || ''; } catch (e) {}
 let session = null, openId = null;
 
+// Borrador del proyecto que se está calificando: sobrevive a recargas y cambios de pestaña.
+const DRAFT = 'rsf_borrador';
+let draft = null;
+try { draft = JSON.parse(sessionStorage.getItem(DRAFT)); } catch (e) {}
+function setDraft(v) { draft = v; try { v ? sessionStorage.setItem(DRAFT, JSON.stringify(v)) : sessionStorage.removeItem(DRAFT); } catch (e) {} }
+function unlock() { openId = null; setDraft(null); }
+const locked = () => !!(session && session.abierta && openId);
+const missing = v => RUBRICA.filter(c => !v[c.id]).map(c => c.nombre);
+const missingText = v => missing(v).length ? 'Falta calificar: ' + missing(v).join(', ') + '.' : 'Listo para guardar.';
+addEventListener('beforeunload', e => { if (draft && locked()) { e.preventDefault(); e.returnValue = ''; } });
+
 async function loadSession() {
   const data = check(await sb.rpc('jury_session', { p_code: code }));
   session = data || null;
@@ -44,24 +55,40 @@ function renderJury() {
   $('#jury-login').hidden = !!session;
   $('#jury-area').hidden = !session;
   if (!session) { $('#jury-list').innerHTML = ''; return; }
+  const has = id => session.projects.some(p => p.id === id);
+  if (openId && !has(openId)) unlock();
+  if (!session.abierta) setDraft(null);
+  else if (draft && draft.code === code && has(draft.id)) openId = draft.id;
+
   const done = session.projects.filter(p => p.score).length;
   $('#jury-name').textContent = session.nombre;
   $('#jury-progress').textContent = `${done} de ${session.projects.length} proyectos calificados`;
   $('#jury-closed').hidden = session.abierta;
+  const lock = locked();
+  ['#jury-muni', '#jury-state', '#jury-exit'].forEach(s => $(s).disabled = lock);
+  $('#jury-lock').hidden = !lock;
+  $('#jury-lock').textContent = lock ? `Estás calificando «${session.projects.find(p => p.id === openId).nombre}». Guarda la calificación para pasar a otro proyecto.` : '';
+
   const fm = $('#jury-muni').value, fe = $('#jury-state').value;
-  const list = session.projects.filter(p => (!fm || p.municipio === fm) && (!fe || (fe === 'ok') === !!p.score));
-  $('#jury-list').innerHTML = list.map(p => `<article class="proj ${p.score ? 'done' : ''}" data-id="${esc(p.id)}">
-    <button type="button" class="proj-head" aria-expanded="${p.id === openId}">
+  const list = session.projects.filter(p => p.id === openId || ((!fm || p.municipio === fm) && (!fe || (fe === 'ok') === !!p.score)));
+  $('#jury-list').innerHTML = list.map(p => {
+    const off = lock && p.id !== openId;
+    return `<article class="proj ${p.score ? 'done' : ''} ${off ? 'off' : ''}" data-id="${esc(p.id)}">
+    <button type="button" class="proj-head" aria-expanded="${p.id === openId}" ${off ? 'disabled' : ''}>
       <span><b>${esc(p.nombre)}</b><small>${esc(p.municipio)} · ${esc(p.categoria)}</small>${p.integrantes ? `<small>${esc(p.integrantes)}</small>` : ''}</span>
       <span class="pill">${p.score ? total(p.score).toFixed(0) + ' / 100' : 'Pendiente'}</span>
-    </button>${p.id === openId ? scoreForm(p) : ''}</article>`).join('') || '<p class="empty-note">No hay proyectos con ese filtro.</p>';
+    </button>${p.id === openId ? scoreForm(p) : ''}</article>`;
+  }).join('') || '<p class="empty-note">No hay proyectos con ese filtro.</p>';
 }
 function scoreForm(p) {
-  const s = p.score || {}, off = session.abierta ? '' : 'disabled';
+  const mine = draft && draft.code === code && draft.id === p.id;
+  const s = (mine ? draft.values : p.score) || {}, off = session.abierta ? '' : 'disabled';
+  const any = RUBRICA.some(c => s[c.id]);
   return `<form class="score-form" novalidate>${RUBRICA.map(c => `<fieldset ${off}><legend>${c.nombre} <small>(${c.peso}%)</small></legend><p>${c.ayuda}</p><div class="seg scale">${[1, 2, 3, 4, 5].map(n => `<label><input type="radio" name="${c.id}" value="${n}" ${s[c.id] === n ? 'checked' : ''}><span title="${NIVELES[n]}">${n}</span></label>`).join('')}</div></fieldset>`).join('')}
     <p class="hint">1 Insuficiente · 2 Básico · 3 Aceptable · 4 Bueno · 5 Excelente</p>
     <label>Observaciones (opcional)<textarea name="observaciones" rows="3" maxlength="1000" ${off}>${esc(s.observaciones || '')}</textarea></label>
-    <div class="actions wrap"><strong class="live">Total: ${p.score ? total(s).toFixed(0) : '–'} / 100</strong><button class="btn orange" ${off}>Guardar calificación</button><span class="msg" role="status"></span></div>
+    ${session.abierta ? `<p class="missing">${missingText(s)}</p>` : ''}
+    <div class="actions wrap"><strong class="live">Total: ${any ? total(s).toFixed(0) : '–'} / 100</strong><button type="submit" class="btn orange save" ${off || (missing(s).length ? 'disabled' : '')}>Guardar calificación</button>${session.abierta && !mine ? '<button type="button" class="btn ghost cancel">Cancelar</button>' : ''}<span class="msg" role="status"></span></div>
   </form>`;
 }
 
@@ -74,44 +101,61 @@ $('#jury-login').addEventListener('submit', async e => {
     e.target.reset(); msg.textContent = '';
   } catch (err) { console.error(err); say(msg, 'No se pudo conectar. Intenta de nuevo.', false); }
 });
-$('#jury-exit').addEventListener('click', () => { setCode(''); session = null; openId = null; renderJury(); });
+$('#jury-exit').addEventListener('click', () => { setCode(''); session = null; unlock(); renderJury(); });
 $('#jury-muni').innerHTML = options(MUNICIPIOS, '', 'Todos los municipios');
 $('#jury-muni').addEventListener('change', renderJury);
 $('#jury-state').addEventListener('change', renderJury);
 
 $('#jury-list').addEventListener('click', e => {
+  // "Cancelar" solo existe mientras no se haya marcado nada.
+  if (e.target.closest('.cancel')) { unlock(); return renderJury(); }
   const head = e.target.closest('.proj-head');
-  if (!head) return;
+  if (!head || locked()) return;
   const id = head.parentElement.dataset.id;
   openId = openId === id ? null : id;
   renderJury();
 });
-const values = f => Object.fromEntries(new FormData(f).entries());
-$('#jury-list').addEventListener('change', e => {
+function formValues(f) {
+  const raw = Object.fromEntries(new FormData(f).entries());
+  const v = { observaciones: raw.observaciones || '' };
+  RUBRICA.forEach(c => v[c.id] = Number(raw[c.id]) || 0);
+  return v;
+}
+$('#jury-list').addEventListener('input', e => {
   const f = e.target.closest('.score-form');
-  if (!f) return;
-  const v = values(f);
+  if (!f || !session.abierta) return;
+  const v = formValues(f);
+  setDraft({ code, id: f.parentElement.dataset.id, values: v });
   f.querySelector('.live').textContent = `Total: ${RUBRICA.some(c => v[c.id]) ? total(v).toFixed(0) : '–'} / 100`;
+  f.querySelector('.missing').textContent = missingText(v);
+  f.querySelector('.save').disabled = missing(v).length > 0;
+  f.querySelector('.cancel')?.remove();
 });
 $('#jury-list').addEventListener('submit', async e => {
   e.preventDefault();
-  const f = e.target, msg = f.querySelector('.msg'), btn = f.querySelector('.btn');
-  const id = f.parentElement.dataset.id, v = values(f);
-  if (RUBRICA.some(c => !v[c.id])) return say(msg, 'Califica los cuatro criterios.', false);
+  const f = e.target, msg = f.querySelector('.msg'), btn = f.querySelector('.save');
+  const id = f.parentElement.dataset.id, score = formValues(f);
+  if (missing(score).length) return say(msg, missingText(score), false);
+  score.observaciones = score.observaciones.trim();
   btn.disabled = true;
-  const score = { observaciones: v.observaciones.trim() };
-  RUBRICA.forEach(c => score[c.id] = Number(v[c.id]));
   try {
     check(await sb.rpc('jury_save', { p_code: code, p_project: id, p_problema: score.problema, p_funcionamiento: score.funcionamiento, p_innovacion: score.innovacion, p_claridad: score.claridad, p_obs: score.observaciones }));
     session.projects.find(p => p.id === id).score = score;
-    openId = null; renderJury();
+    unlock(); renderJury();
     say($('#msg-saved'), '✔ Calificación guardada.', true);
     setTimeout(() => $('#msg-saved').textContent = '', 4000);
   } catch (err) {
     console.error(err);
     btn.disabled = false;
     const m = String(err.message || '');
-    say(msg, m.includes('evaluacion_cerrada') ? 'La evaluación está cerrada.' : m.includes('codigo_invalido') ? 'Tu clave ya no está activa.' : 'No se guardó. Revisa tu conexión e intenta de nuevo.', false);
+    // Si ya no se puede guardar, se libera la pantalla.
+    if (m.includes('evaluacion_cerrada') || m.includes('proyecto_no_asignado') || m.includes('codigo_invalido')) {
+      unlock();
+      await loadSession().catch(console.error);
+      if (!session) { setCode(''); return say($('#msg-jury'), 'Tu clave ya no está activa.', false); }
+      return say($('#msg-saved'), 'No se guardó: la evaluación se cerró o el proyecto ya no está asignado.', false);
+    }
+    say(msg, 'No se guardó. Revisa tu conexión e intenta de nuevo.', false);
   }
 });
 

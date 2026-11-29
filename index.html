@@ -92,7 +92,7 @@
   <div class="stage" id="stage">
     <div class="stage-head"><h3>SORTEO <b>FUTBOT</b></h3><em>Cuadro final</em></div>
     <div class="scroll"><div id="bracket" class="bracket"></div></div>
-    <p class="hint light admin-only">Haz clic en un equipo para marcarlo como ganador y avanzarlo a la siguiente ronda.</p>
+    <p class="hint light admin-only">Usa + y − para registrar los goles. En caso de empate aparecen los penales.</p>
     <div class="actions center"><button class="btn ghost light" onclick="window.print()">Imprimir cuadro</button></div>
   </div>
 </section>
@@ -122,6 +122,7 @@
     <p class="banner" id="jury-closed" hidden>La evaluación está cerrada: puedes consultar tus notas, pero no cambiarlas.</p>
     <details class="panel"><summary>Ver rúbrica</summary><ul id="rubrica"></ul></details>
     <div class="toolbar"><select id="jury-muni"></select><select id="jury-state"><option value="">Todos</option><option value="pend">Pendientes</option><option value="ok">Calificados</option></select><span id="msg-saved" class="msg" role="status"></span></div>
+    <p class="banner" id="jury-lock" hidden></p>
     <div id="jury-list"></div>
   </div>
 </section>

@@ -215,9 +215,9 @@ function teamCard(id, delay, clickable, m, side) {
   if (!t) return `<div class="team empty">Por definir</div>`;
   const cls = m && m.w ? (m.w === id ? 'win' : 'lose') : '';
   const seed = state.bracket.order.indexOf(id) + 1;
-  const v = x => (x === null || x === undefined ? '' : x);
-  const tie = m && m.sa !== null && m.sb !== null && m.sa !== undefined && m.sb !== undefined && m.sa === m.sb;
-  const score = clickable ? `<span class="sc-box"><input class="sc" type="number" min="0" max="99" inputmode="numeric" data-f="s${side}" value="${v(m['s' + side])}" aria-label="Goles ${esc(t.nombre)}" placeholder="–">${tie ? `<input class="sc pen" type="number" min="0" max="99" inputmode="numeric" data-f="p${side}" value="${v(m['p' + side])}" title="Penales" aria-label="Penales ${esc(t.nombre)}" placeholder="P">` : ''}</span>` : '';
+  const tie = m && m.sa != null && m.sa === m.sb;
+  const stepper = (f, label, extra = '') => `<span class="step ${extra}">${extra ? '<i>Pen.</i>' : ''}<button type="button" data-f="${f}" data-d="-1" aria-label="Restar ${label} a ${esc(t.nombre)}" ${m[f] ? '' : 'disabled'}>−</button><output>${m[f] ?? 0}</output><button type="button" data-f="${f}" data-d="1" aria-label="Sumar ${label} a ${esc(t.nombre)}">+</button></span>`;
+  const score = clickable ? `<span class="sc-box">${stepper('s' + side, 'gol')}${tie ? stepper('p' + side, 'penal', 'pen') : ''}</span>` : '';
   const shown = !admin && m && m['s' + side] != null ? `<span class="sc-box"><span class="sc">${esc(m['s' + side])}</span>${tie && m['p' + side] != null ? `<span class="sc pen">${esc(m['p' + side])}</span>` : ''}</span>` : '';
   return `<div class="team ${cls}" ${clickable ? `data-pick="${id}"` : ''} style="animation-delay:${delay}ms" title="${esc(t.nombre)} — ${esc(t.inst)}"><span class="n">${seed}</span><b>${esc(t.nombre)}</b><small>${esc(t.inst)}</small>${score}${shown}</div>`;
 }
@@ -248,17 +248,21 @@ function renderBracket(animate) {
   $('#bracket').classList.toggle('noanim', !animate);
   $('#bracket').innerHTML = left.join('') + center + right.join('');
 }
-$('#bracket').addEventListener('change', e => {
-  const inp = e.target.closest('input[data-f]');
-  if (!inp) return;
-  const mEl = inp.closest('.match'), m = state.bracket.rounds[+mEl.dataset.r][+mEl.dataset.i];
-  const raw = inp.value.trim();
-  m[inp.dataset.f] = raw === '' ? null : Math.max(0, Math.min(99, parseInt(raw, 10) || 0));
-  if (/^s/.test(inp.dataset.f) && m.sa !== m.sb) { m.pa = m.pb = null; }
+// Botones + / −: al marcar el primer gol, el rival queda en 0.
+function addScore(btn) {
+  const mEl = btn.closest('.match'), m = state.bracket.rounds[+mEl.dataset.r][+mEl.dataset.i];
+  const f = btn.dataset.f, goals = f[0] === 's';
+  const [x, y] = goals ? ['sa', 'sb'] : ['pa', 'pb'];
+  m[x] = m[x] ?? 0; m[y] = m[y] ?? 0;
+  m[f] = Math.max(0, Math.min(99, m[f] + Number(btn.dataset.d)));
+  if (goals && m.sa !== m.sb) m.pa = m.pb = null;
   normalize(); saveBracket(); renderBracket();
-});
+  document.querySelector(`.match[data-r="${mEl.dataset.r}"][data-i="${mEl.dataset.i}"] [data-f="${f}"][data-d="${btn.dataset.d}"]:enabled`)?.focus({ preventScroll: true });
+}
 $('#bracket').addEventListener('click', e => {
-  if (e.target.closest('input')) return;
+  const btn = e.target.closest('button[data-f]');
+  if (btn) return addScore(btn);
+  if (e.target.closest('.sc-box')) return;
   const card = e.target.closest('[data-pick]');
   if (!card) return;
   const mEl = card.closest('.match'), m = state.bracket.rounds[+mEl.dataset.r][+mEl.dataset.i];
