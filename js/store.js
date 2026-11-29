@@ -54,6 +54,7 @@ window.RSF_STORE = (() => {
 
   return {
     remote,
+    sb,
     signIn: async (email, password) => { check(await sb.auth.signInWithPassword({ email, password })); },
     signOut: async () => { await sb.auth.signOut(); },
     isAdmin: async () => {

@@ -16,6 +16,7 @@ async function reload() {
   document.body.classList.toggle('admin', admin);
   document.body.classList.toggle('remote', store.remote);
   renderAll();
+  document.dispatchEvent(new CustomEvent('rsf:session', { detail: { admin: admin && store.remote } }));
 }
 async function persist(task) {
   try { await task(); }
@@ -31,7 +32,7 @@ const saveBracket = () => persist(() => store.saveBracket(state.bracket, state.t
 function route() {
   const t = (location.hash || '#inicio').slice(1);
   let tab = document.getElementById(t)?.classList.contains('tab') ? t : 'inicio';
-  if (tab === 'participantes' && !admin) tab = 'acceso';
+  if ((tab === 'participantes' || tab === 'evaluacion') && !admin) tab = 'acceso';
   document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === tab));
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   window.scrollTo(0, 0);
