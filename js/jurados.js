@@ -197,14 +197,39 @@ async function act(fn) {
 function results() {
   return data.projects.map(p => {
     const s = data.scores.filter(x => x.project_id === p.id);
-    const avg = f => s.length ? s.reduce((t, x) => t + f(x), 0) / s.length : 0;
+    // Se redondea para que dos promedios iguales no difieran por decimales internos.
+    const avg = f => s.length ? Math.round(s.reduce((t, x) => t + f(x), 0) / s.length * 1e6) / 1e6 : 0;
     return { ...p, n: s.length, total: avg(total), ...Object.fromEntries(RUBRICA.map(c => [c.id, avg(x => x[c.id])])) };
   });
 }
 // Desempate: problema real y, si persiste, funcionamiento.
 const cmp = (a, b) => (b.total - a.total) || (b.problema - a.problema) || (b.funcionamiento - a.funcionamiento);
 
+// Premiación: posiciones por categoría juntando los dos municipios; se destacan los 3 primeros.
+const PREMIADOS = 3;
+function standings() {
+  const rows = results();
+  return CATEGORIAS.map(categoria => {
+    const g = rows.filter(r => r.categoria === categoria).sort(cmp);
+    g.forEach((r, i) => {
+      r.puesto = !r.n ? null : i && !cmp(g[i - 1], r) ? g[i - 1].puesto : i + 1;
+      r.premio = !!r.n && r.puesto <= PREMIADOS;
+    });
+    const pending = g.filter(r => !r.n).length;
+    const panels = new Set(g.filter(r => r.n).map(r => data.scores.filter(s => s.project_id === r.id).map(s => s.juror_id).sort().join()));
+    const notes = [];
+    if (pending) notes.push(`Provisional: ${pending === 1 ? 'falta 1 proyecto' : `faltan ${pending} proyectos`} por calificar.`);
+    if (panels.size > 1) notes.push('No todos los proyectos fueron calificados por los mismos jurados; la comparación puede no ser justa.');
+    if (g.filter(r => r.premio).length > PREMIADOS) notes.push('Hay un empate en el tercer puesto: el comité debe desempatar.');
+    return { categoria, rows: g, notes };
+  }).filter(g => g.rows.length);
+}
+function renderStandings() {
+  $('#standings').innerHTML = standings().map(g => `<h4>${esc(g.categoria)}</h4>${g.notes.map(t => `<p class="missing">${t}</p>`).join('')}<div class="table-wrap"><table><thead><tr><th>Puesto</th><th>Proyecto</th><th>Municipio</th><th>Total</th><th>Jurados</th></tr></thead><tbody>${g.rows.map(r => `<tr class="${r.premio ? 'winner' : ''}"><td>${r.premio ? ['🥇', '🥈', '🥉'][r.puesto - 1] + ' ' : ''}${r.puesto ?? '–'}</td><td>${esc(r.nombre)}</td><td>${esc(r.municipio)}</td><td><b>${r.n ? r.total.toFixed(1) : '–'}</b></td><td>${r.n}</td></tr>`).join('')}</tbody></table></div>`).join('') || '<p class="empty-note">No hay proyectos.</p>';
+}
+
 function renderAdmin() {
+  renderStandings();
   $('#eval-state').textContent = data.abierta ? 'Evaluación ABIERTA' : 'Evaluación CERRADA';
   $('#btn-eval-toggle').textContent = data.abierta ? 'Cerrar evaluación' : 'Abrir evaluación';
 
@@ -290,6 +315,10 @@ $('#btn-res-csv').addEventListener('click', () => download('resultados_jurados.c
   ...results().sort((a, b) => a.municipio.localeCompare(b.municipio) || a.categoria.localeCompare(b.categoria) || cmp(a, b))
     .map(r => [r.municipio, r.categoria, r.nombre, ...RUBRICA.map(c => r.n ? r[c.id].toFixed(2) : ''), r.n ? r.total.toFixed(2) : '', r.n])
 ]));
+$('#btn-pos-csv').addEventListener('click', () => download('posiciones_por_categoria.csv', [
+  ['Categoría', 'Puesto', 'Entre los 3 mejores', 'Proyecto', 'Municipio', 'Total', 'Jurados'],
+  ...standings().flatMap(g => g.rows.map(r => [g.categoria, r.puesto ?? '', r.premio ? 'Sí' : '', r.nombre, r.municipio, r.n ? r.total.toFixed(2) : '', r.n]))
+]));
 $('#btn-det-csv').addEventListener('click', () => download('calificaciones_detalle.csv', [
   ['Jurado', 'Municipio', 'Proyecto', ...RUBRICA.map(c => c.nombre), 'Total', 'Observaciones'],
   ...data.scores.map(s => {
@@ -303,7 +332,7 @@ document.addEventListener('rsf:session', e => {
   admin = e.detail.admin;
   if (admin) return loadAdmin();
   data = { projects: [], jurors: [], scores: [], abierta: true };
-  ['#juror-list', '#res', '#proj-list', '#msg-juror'].forEach(s => $(s).textContent = '');
+  ['#juror-list', '#standings', '#res', '#proj-list', '#msg-juror'].forEach(s => $(s).textContent = '');
 });
 addEventListener('hashchange', () => {
   if (location.hash === '#evaluacion') loadAdmin();

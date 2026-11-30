@@ -118,3 +118,4 @@ span.sc{display:inline-block;background:#fff;align-self:flex-start}
 .proj.off{opacity:.4;filter:grayscale(1)}.proj.off .proj-head{cursor:not-allowed}
 .missing{margin:0;font-weight:600;color:var(--orange)}
 .btn:disabled,select:disabled{opacity:.45;cursor:not-allowed;filter:none}
+tr.winner td{background:#fff4d6;font-weight:600;text-decoration:underline;text-decoration-color:var(--orange);text-decoration-thickness:2px;text-underline-offset:4px}
