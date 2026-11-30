@@ -255,7 +255,36 @@ function renderBracket(animate) {
   const center = `<div class="col center-col"><div class="rname">Final</div>${CUP}${matchHtml(R - 1, 0, '', 400)}${champ ? `<div class="champ">🏆 Campeón<br>${esc(champ.nombre)}</div>` : ''}<div class="rname third-name">3er puesto</div>${matchHtml('third', 0, '', 600)}${third ? `<div class="champ third">🥉 Tercer puesto<br>${esc(third.nombre)}</div>` : ''}</div>`;
   $('#bracket').classList.toggle('noanim', !animate);
   $('#bracket').innerHTML = left.join('') + center + right.join('');
+  drawLines();
 }
+// Líneas de los cruces: una llave une los dos equipos y sale hacia su casilla en la ronda siguiente.
+function drawLines() {
+  const box = $('#bracket');
+  box.querySelector('.lines')?.remove();
+  if (!state.bracket || !box.offsetWidth) return;
+  // offsetTop/Left no se ven afectados por la animación de entrada de las tarjetas.
+  const pos = el => {
+    let x = 0, y = 0;
+    for (let n = el; n && n !== box; n = n.offsetParent) { x += n.offsetLeft; y += n.offsetTop; }
+    return { left: x, right: x + el.offsetWidth, y: y + el.offsetHeight / 2 };
+  };
+  const cards = (r, i) => [...box.querySelectorAll(`.match[data-r="${r}"][data-i="${i}"] .team`)].map(pos);
+  const { rounds } = state.bracket;
+  let d = '';
+  rounds.slice(0, -1).forEach((round, r) => round.forEach((m, i) => {
+    const [a, b] = cards(r, i), target = cards(r + 1, i >> 1)[i % 2];
+    if (!a || !b || !target) return;
+    const toRight = target.left > a.left;
+    const x1 = toRight ? a.right : a.left, x2 = toRight ? target.left : target.right;
+    // La llave del partido y el tramo hacia la siguiente ronda van en columnas distintas,
+    // para que las líneas de partidos vecinos no se junten.
+    const dir = toRight ? 1 : -1, xm = x1 + 9 * dir, xv = x1 + 19 * dir, mid = (a.y + b.y) / 2;
+    d += `M${x1} ${a.y}H${xm}V${b.y}H${x1}M${xm} ${mid}H${xv}V${target.y}H${x2}`;
+  }));
+  box.insertAdjacentHTML('afterbegin', `<svg class="lines" width="${box.scrollWidth}" height="${box.scrollHeight}" aria-hidden="true"><path d="${d}"/></svg>`);
+}
+// Se redibujan al abrir la pestaña o cambiar el tamaño.
+new ResizeObserver(drawLines).observe($('#bracket'));
 // Botones + / −: al marcar el primer gol, el rival queda en 0.
 function addScore(btn) {
   const mEl = btn.closest('.match'), m = matchOf(mEl);

@@ -55,8 +55,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy);bo
 .col{display:flex;flex-direction:column;justify-content:space-around;gap:10px}
 .col .rname{text-align:center;font-size:.72rem;color:#9fc4ff;text-transform:uppercase;letter-spacing:.08em}
 .match{display:flex;flex-direction:column;gap:6px;position:relative}
-.match.L::after,.match.R::before{content:"";position:absolute;top:50%;width:13px;border-top:2px solid #35d6ff}
-.match.L::after{right:-14px}.match.R::before{left:-14px}
+.col .match+.match{margin-top:40px}
+.bracket{position:relative}
+.lines{position:absolute;left:0;top:0;pointer-events:none;fill:none;stroke:#35d6ff;stroke-width:2}
 .team{position:relative;width:150px;min-height:56px;background:#fff;color:#111;border-radius:10px;padding:6px 8px 6px 28px;border:3px solid #3a4cf0;cursor:pointer;animation:pop .5s both;display:flex;flex-direction:column;justify-content:center}
 .team b{font-size:.85rem;text-transform:uppercase;line-height:1.1}
 .team small{font-size:.68rem;color:#556}
