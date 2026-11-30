@@ -119,3 +119,4 @@ span.sc{display:inline-block;background:#fff;align-self:flex-start}
 .missing{margin:0;font-weight:600;color:var(--orange)}
 .btn:disabled,select:disabled{opacity:.45;cursor:not-allowed;filter:none}
 tr.winner td{background:#fff4d6;font-weight:600;text-decoration:underline;text-decoration-color:var(--orange);text-decoration-thickness:2px;text-underline-offset:4px}
+.center-col .third-name{margin-top:18px;padding-top:14px;border-top:2px dashed #35d6ff;width:170px}.champ.third{color:#f0b98a}

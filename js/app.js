@@ -187,14 +187,16 @@ $('#btn-draw').addEventListener('click', draw);
 $('#btn-reset').addEventListener('click', () => { if (state.bracket && confirm('¿Borrar el sorteo y los resultados?')) { state.bracket = null; saveBracket(); renderBracket(); } });
 
 const teamById = id => state.teams.find(t => t.id === id);
+// El partido por el 3er puesto ('third') lo juegan los perdedores de las semifinales.
 function slots(r, i) {
   const R = state.bracket.rounds;
+  if (r === 'third') return R[R.length - 2].map((m, k) => m.w ? slots(R.length - 2, k).find(id => id !== m.w) : null);
   if (r === 0) return [R[0][i].a, R[0][i].b];
   return [R[r - 1][2 * i].w, R[r - 1][2 * i + 1].w];
 }
 function normalize() {
   const R = state.bracket.rounds;
-  R.forEach((round, r) => round.forEach((m, i) => {
+  const update = (m, r, i) => {
     const [a, b] = slots(r, i);
     if (r === 0 && b === 'BYE') { m.w = a; return; }
     const sig = a + '|' + b;
@@ -207,8 +209,13 @@ function normalize() {
       else if (m.w && (m.autoW === m.w)) m.w = null;
       m.autoW = m.w;
     }
-  }));
+  };
+  R.forEach((round, r) => round.forEach((m, i) => update(m, r, i)));
+  // Los sorteos anteriores a este cambio no traen el partido: se crea aquí.
+  update(state.bracket.third = state.bracket.third || { w: null }, 'third', 0);
 }
+const matchAt = (r, i) => r === 'third' ? state.bracket.third : state.bracket.rounds[r][i];
+const matchOf = el => matchAt(el.dataset.r === 'third' ? 'third' : +el.dataset.r, +el.dataset.i);
 function teamCard(id, delay, clickable, m, side) {
   if (id === 'BYE') return `<div class="team bye">BYE</div>`;
   const t = teamById(id);
@@ -223,7 +230,7 @@ function teamCard(id, delay, clickable, m, side) {
 }
 const CUP = `<svg class="cup" viewBox="0 0 100 120" fill="#fff"><path d="M25 8h50v30c0 18-11 30-25 32-14-2-25-14-25-32z"/><path d="M25 14H8c0 18 7 30 20 33l2-8c-8-3-12-10-13-19h8zM75 14h17c0 18-7 30-20 33l-2-8c8-3 12-10 13-19h-8z" opacity=".9"/><rect x="44" y="70" width="12" height="18"/><path d="M32 112c0-12 8-20 18-20s18 8 18 20z"/><circle cx="50" cy="32" r="5" fill="#0a1ea8"/></svg>`;
 function matchHtml(r, i, side, delayBase) {
-  const m = state.bracket.rounds[r][i];
+  const m = matchAt(r, i);
   const [a, b] = slots(r, i);
   const clickable = admin && a && b && a !== 'BYE' && b !== 'BYE' && teamById(a) && teamById(b);
   return `<div class="match ${side}" data-r="${r}" data-i="${i}">${teamCard(a, delayBase, clickable, m, 'a')}${teamCard(b, delayBase + 80, clickable, m, 'b')}</div>`;
@@ -244,13 +251,14 @@ function renderBracket(animate) {
   }
   const final = rounds[R - 1][0];
   const champ = teamById(final.w);
-  const center = `<div class="col center-col"><div class="rname">Final</div>${CUP}${matchHtml(R - 1, 0, '', 400)}${champ ? `<div class="champ">🏆 Campeón<br>${esc(champ.nombre)}</div>` : ''}</div>`;
+  const third = teamById(state.bracket.third.w);
+  const center = `<div class="col center-col"><div class="rname">Final</div>${CUP}${matchHtml(R - 1, 0, '', 400)}${champ ? `<div class="champ">🏆 Campeón<br>${esc(champ.nombre)}</div>` : ''}<div class="rname third-name">3er puesto</div>${matchHtml('third', 0, '', 600)}${third ? `<div class="champ third">🥉 Tercer puesto<br>${esc(third.nombre)}</div>` : ''}</div>`;
   $('#bracket').classList.toggle('noanim', !animate);
   $('#bracket').innerHTML = left.join('') + center + right.join('');
 }
 // Botones + / −: al marcar el primer gol, el rival queda en 0.
 function addScore(btn) {
-  const mEl = btn.closest('.match'), m = state.bracket.rounds[+mEl.dataset.r][+mEl.dataset.i];
+  const mEl = btn.closest('.match'), m = matchOf(mEl);
   const f = btn.dataset.f, goals = f[0] === 's';
   const [x, y] = goals ? ['sa', 'sb'] : ['pa', 'pb'];
   m[x] = m[x] ?? 0; m[y] = m[y] ?? 0;
@@ -265,7 +273,7 @@ $('#bracket').addEventListener('click', e => {
   if (e.target.closest('.sc-box')) return;
   const card = e.target.closest('[data-pick]');
   if (!card) return;
-  const mEl = card.closest('.match'), m = state.bracket.rounds[+mEl.dataset.r][+mEl.dataset.i];
+  const m = matchOf(card.closest('.match'));
   m.w = m.w === card.dataset.pick ? null : card.dataset.pick;
   normalize(); saveBracket(); renderBracket();
 });
