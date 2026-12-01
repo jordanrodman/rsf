@@ -121,3 +121,5 @@ span.sc{display:inline-block;background:#fff;align-self:flex-start}
 .btn:disabled,select:disabled{opacity:.45;cursor:not-allowed;filter:none}
 tr.winner td{background:#fff4d6;font-weight:600;text-decoration:underline;text-decoration-color:var(--orange);text-decoration-thickness:2px;text-underline-offset:4px}
 .center-col .third-name{margin-top:18px;padding-top:14px;border-top:2px dashed #35d6ff;width:170px}.champ.third{color:#f0b98a}
+.team-row{cursor:pointer}.team-btn{border:0;background:none;padding:0;font:inherit;color:inherit;cursor:pointer;text-decoration:inherit;text-align:left}.team-btn::after{content:" ▾"}.team-btn[aria-expanded="true"]::after{content:" ▴"}
+tr.members td{white-space:normal;background:#f4f6fd}tr.members ul{margin:4px 0 0;padding-left:18px}

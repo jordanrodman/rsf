@@ -224,8 +224,15 @@ function standings() {
     return { categoria, rows: g, notes };
   }).filter(g => g.rows.length);
 }
+// Equipos con la lista de participantes desplegada (se conserva al actualizar la tabla).
+const expanded = new Set();
+const members = text => String(text || '').split(/[\n,;]+/).map(n => n.trim()).filter(Boolean);
+function memberRow(r) {
+  const list = members(r.integrantes);
+  return `<tr class="members" ${expanded.has(r.id) ? '' : 'hidden'}><td></td><td colspan="4">${list.length ? `<b>Participantes</b><ul>${list.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : 'Este equipo no tiene participantes guardados. Escríbelos en la tabla «Proyectos», columna Integrantes.'}</td></tr>`;
+}
 function renderStandings() {
-  $('#standings').innerHTML = standings().map(g => `<h4>${esc(g.categoria)}</h4>${g.notes.map(t => `<p class="missing">${t}</p>`).join('')}<div class="table-wrap"><table><thead><tr><th>Puesto</th><th>Proyecto</th><th>Municipio</th><th>Total</th><th>Jurados</th></tr></thead><tbody>${g.rows.map(r => `<tr class="${r.premio ? 'winner' : ''}"><td>${r.premio ? ['🥇', '🥈', '🥉'][r.puesto - 1] + ' ' : ''}${r.puesto ?? '–'}</td><td>${esc(r.nombre)}</td><td>${esc(r.municipio)}</td><td><b>${r.n ? r.total.toFixed(1) : '–'}</b></td><td>${r.n}</td></tr>`).join('')}</tbody></table></div>`).join('') || '<p class="empty-note">No hay proyectos.</p>';
+  $('#standings').innerHTML = standings().map(g => `<h4>${esc(g.categoria)}</h4>${g.notes.map(t => `<p class="missing">${t}</p>`).join('')}<div class="table-wrap"><table><thead><tr><th>Puesto</th><th>Proyecto</th><th>Municipio</th><th>Total</th><th>Jurados</th></tr></thead><tbody>${g.rows.map(r => `<tr class="team-row ${r.premio ? 'winner' : ''}" data-id="${esc(r.id)}"><td>${r.premio ? ['🥇', '🥈', '🥉'][r.puesto - 1] + ' ' : ''}${r.puesto ?? '–'}</td><td><button type="button" class="team-btn" aria-expanded="${expanded.has(r.id)}">${esc(r.nombre)}</button></td><td>${esc(r.municipio)}</td><td><b>${r.n ? r.total.toFixed(1) : '–'}</b></td><td>${r.n}</td></tr>${memberRow(r)}`).join('')}</tbody></table></div>`).join('') || '<p class="empty-note">No hay proyectos.</p>';
 }
 
 function renderAdmin() {
@@ -250,6 +257,15 @@ function renderAdmin() {
 
   $('#proj-list').innerHTML = data.projects.map(p => `<tr><td>${esc(p.municipio)}</td><td>${esc(p.nombre)}</td><td><select data-cat="${esc(p.id)}">${options(CATEGORIAS, p.categoria)}</select></td><td><input data-int="${esc(p.id)}" value="${esc(p.integrantes || '')}" maxlength="500" placeholder="Nombres"></td><td><button class="x" data-pdel="${esc(p.id)}" title="Eliminar">✕</button></td></tr>`).join('') || '<tr><td colspan="5">Sin proyectos.</td></tr>';
 }
+
+$('#standings').addEventListener('click', e => {
+  const row = e.target.closest('.team-row');
+  if (!row) return;
+  const id = row.dataset.id, open = !expanded.has(id);
+  open ? expanded.add(id) : expanded.delete(id);
+  row.nextElementSibling.hidden = !open;
+  row.querySelector('.team-btn').setAttribute('aria-expanded', open);
+});
 
 $('#j-muni').innerHTML = options(MUNICIPIOS, '', 'Todos');
 $('#j-cat').innerHTML = options(CATEGORIAS, '', 'Todas');
